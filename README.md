@@ -1,5 +1,7 @@
 # quevu-sql
 
+Keeps a log in a SQL database (SQLite, MySQL) and reads it back.
+
 SQL stores for [quevu](https://github.com/pablo-botella/quevu): a log kept
 in a database and given back by position.
 
