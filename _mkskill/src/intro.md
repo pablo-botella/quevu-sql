@@ -18,7 +18,7 @@ imported, so an application gets only the driver it uses.
 |---|---|---|---|
 | `qsql` | `github.com/pablo-botella/quevu-sql` | What every store has in common. No driver | Tested |
 | `qsqlitec` | `.../quevu-sql/sqlitec` | SQLite, with the SQLite library itself, in C: the one to take. Needs cgo | Tested |
-| `qsqlite` | `.../quevu-sql/sqlite` | SQLite, with a driver written in Go: for a program that must build with Go alone | Tested, but not on Android x86_64 |
+| `qsqlite` | `.../quevu-sql/sqlite` | SQLite, with a driver written in Go: for a program that must build with Go alone | Tested. Does not work on Android x86_64 |
 | `qmysql` | `.../quevu-sql/mysql` | MySQL | Tested against MySQL 8.0 |
 | `qpostgres` | `.../quevu-sql/postgres` | PostgreSQL | Not written yet |
 
