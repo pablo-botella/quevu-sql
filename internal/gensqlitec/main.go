@@ -31,13 +31,18 @@ const (
 // The driver paragraph of the package comment, as each package has it.
 const (
 	goDriver = `// The driver is modernc.org/sqlite, which is pure Go: no C compiler is
-// needed to build, and cross compilation keeps working.
+// needed to build, and cross compilation keeps working. It is the
+// alternative for a program that must build with Go alone: otherwise the
+// package sqlitec, with the SQLite library itself, is the one to take.
+// This driver brings a C library of its own, translated to Go, that makes
+// its system calls by itself, and Android does not let all of them pass:
+// on x86_64 a program ends when it opens a database.
 `
 	cDriver = `// The driver is github.com/mattn/go-sqlite3, which is the SQLite library
-// itself, in C: it needs cgo and a C compiler to build, and gives a
-// somewhat smaller program than the driver written in Go that the package
-// sqlite carries. The two packages are otherwise the same, and read and
-// write the same files.
+// itself, in C: it needs cgo and a C compiler to build. It is the SQLite
+// store to take; the package sqlite, with a driver written in Go, is for
+// a program that must build with Go alone. The two packages are otherwise
+// the same, and read and write the same files.
 `
 )
 

@@ -7,7 +7,12 @@
 // the two (see Options.Buffer), and whoever configures it chooses.
 //
 // The driver is modernc.org/sqlite, which is pure Go: no C compiler is
-// needed to build, and cross compilation keeps working.
+// needed to build, and cross compilation keeps working. It is the
+// alternative for a program that must build with Go alone: otherwise the
+// package sqlitec, with the SQLite library itself, is the one to take.
+// This driver brings a C library of its own, translated to Go, that makes
+// its system calls by itself, and Android does not let all of them pass:
+// on x86_64 a program ends when it opens a database.
 package qsqlite
 
 import (

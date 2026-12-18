@@ -11,19 +11,19 @@ imported, so an application gets only the driver it uses.
 | Package | Import path | What it is | State |
 |---|---|---|---|
 | `qsql` | `github.com/pablo-botella/quevu-sql` | What every store has in common. No driver | Tested |
-| `qsqlite` | `.../quevu-sql/sqlite` | SQLite, with a driver written in Go: no C compiler needed | Tested |
-| `qsqlitec` | `.../quevu-sql/sqlitec` | SQLite, with the SQLite library itself, in C: needs cgo | Tested |
+| `qsqlitec` | `.../quevu-sql/sqlitec` | SQLite, with the SQLite library itself, in C: the one to take. Needs cgo | Tested |
+| `qsqlite` | `.../quevu-sql/sqlite` | SQLite, with a driver written in Go: for a program that must build with Go alone | Tested, but not on Android x86_64 |
 | `qmysql` | `.../quevu-sql/mysql` | MySQL | Tested against MySQL 8.0 |
 | `qpostgres` | `.../quevu-sql/postgres` | PostgreSQL | Not written yet |
 
 ```go
-import qsqlite "github.com/pablo-botella/quevu-sql/sqlite"
+import qsqlitec "github.com/pablo-botella/quevu-sql/sqlitec"
 
-store, _ := qsqlite.Open("app.db", qsqlite.Options{Table: "mailer"})
+store, _ := qsqlitec.Open("app.db", qsqlitec.Options{Table: "mailer"})
 mail, _ := qkernel.NewQHub("mailer", qkernel.WithWriter(store), qkernel.WithWriterOptions(screen, qkernel.WriterOptions{OnFull: qkernel.Skip}))
 
 // Storing a log does not mean reading it back: that takes a provider.
-reader, _ := qsqlite.NewReader("app.db", "mailer")
+reader, _ := qsqlitec.NewReader("app.db", "mailer")
 src := qkernel.Join(screen, qkernel.Roles{Immediate: reader})
 ```
 
@@ -81,7 +81,7 @@ becomes in the table: a column with a type, next to the three every table
 has.
 
 ```go
-store, _ := qsqlite.Open("app.db", qsqlite.Options{
+store, _ := qsqlitec.Open("app.db", qsqlitec.Options{
 	Table: "payments",
 	Format: &qsql.Format{
 		Separator: "|",
@@ -139,10 +139,10 @@ whoever configures the device.
 ## History: one provider over many tables
 
 ```go
-h, _ := qsqlite.NewHistory(
-	qsqlite.Table{Path: "archive.db", Name: "y2024"},
-	qsqlite.Table{Path: "archive.db", Name: "y2025"},
-	qsqlite.Table{Path: "live.db"}, // oldest first
+h, _ := qsqlitec.NewHistory(
+	qsqlitec.Table{Path: "archive.db", Name: "y2024"},
+	qsqlitec.Table{Path: "archive.db", Name: "y2025"},
+	qsqlitec.Table{Path: "live.db"}, // oldest first
 )
 ```
 
@@ -151,16 +151,7 @@ shape a history takes once it has been archived. Whoever reads it never
 learns how many places the chunks come from. `qmysql.NewHistory` takes one
 `Config` per table.
 
-## SQLite (`qsqlite`)
-
-`Open(path, Options)` and `NewReader(path, table)`. The driver is pure Go:
-no C compiler is needed. Without `Sync` the database runs in WAL mode with
-`synchronous=NORMAL` (a commit survives the death of the process; a power
-cut may lose the last ones without damaging the file); with it, every
-commit waits for the disk. A file or a table that does not exist yet is an
-empty log.
-
-### The same store, with SQLite in C (`qsqlitec`)
+## SQLite (`qsqlitec`)
 
 ```go
 import qsqlitec "github.com/pablo-botella/quevu-sql/sqlitec"
@@ -168,29 +159,48 @@ import qsqlitec "github.com/pablo-botella/quevu-sql/sqlitec"
 store, _ := qsqlitec.Open("app.db", qsqlitec.Options{Table: "mailer"})
 ```
 
-`qsqlitec` is `qsqlite` with another driver: the SQLite library itself,
-in C, instead of its translation to Go. Everything else is the same, name
-by name, and the two read and write the same files, so changing from one
-to the other is changing the import.
+`Open(path, Options)` and `NewReader(path, table)`. The driver is the
+SQLite library itself, in C: building takes cgo and a C compiler. Without
+`Sync` the database runs in WAL mode with `synchronous=NORMAL` (a commit
+survives the death of the process; a power cut may lose the last ones
+without damaging the file); with it, every commit waits for the disk. A
+file or a table that does not exist yet is an empty log.
 
-| | `qsqlite` | `qsqlitec` |
+### With Go alone (`qsqlite`)
+
+```go
+import qsqlite "github.com/pablo-botella/quevu-sql/sqlite"
+
+store, _ := qsqlite.Open("app.db", qsqlite.Options{Table: "mailer"})
+```
+
+`qsqlite` is `qsqlitec` with another driver: a translation of SQLite to
+Go, instead of the library itself. It is there for a program that must
+build with Go alone. Everything else is the same, name by name, and the
+two read and write the same files, so changing from one to the other is
+changing the import.
+
+| | `qsqlitec` | `qsqlite` |
 |---|---|---|
-| Driver | `modernc.org/sqlite`, in Go | `github.com/mattn/go-sqlite3`, in C |
-| To build | Nothing but Go | cgo and a C compiler |
-| Cross compilation | As any Go program | Needs a C compiler for the target |
-| Size it adds to a program, without debug information | About 5 MB | About 3 MB |
+| Driver | `github.com/mattn/go-sqlite3`, in C | `modernc.org/sqlite`, in Go |
+| To build | cgo and a C compiler | Nothing but Go |
+| Cross compilation | Needs a C compiler for the target | As any Go program |
+| Size it adds to a program, without debug information | About 3 MB | About 5 MB |
+| Android | Works | On x86_64 the program ends when it opens a database |
 
-Take `qsqlitec` when the program is built with cgo anyway, and `qsqlite`
-when it must build with Go alone. Without cgo `qsqlitec` does not build,
-instead of building a program that cannot open a database.
+Take `qsqlitec`, and `qsqlite` only when the program must build with Go
+alone. The driver in Go brings a C library of its own, also translated,
+that makes its system calls by itself, and Android does not let all of
+them pass. Without cgo `qsqlitec` does not build, instead of building a
+program that cannot open a database.
 
 ### A file per period
 
 ```go
-rot := qsqlite.Rotation{Dir: `D:\logs`, Base: "app-log"} // app-log-2025-03.db, a month each
-store, _ := qsqlite.OpenRotating(rot, qsqlite.Options{Table: "mailer"})
-recent, _ := qsqlite.NewCurrent(rot, "mailer") // the period in course
-whole, _ := qsqlite.NewPeriods(rot, "mailer")  // every file, as one log
+rot := qsqlitec.Rotation{Dir: `D:\logs`, Base: "app-log"} // app-log-2025-03.db, a month each
+store, _ := qsqlitec.OpenRotating(rot, qsqlitec.Options{Table: "mailer"})
+recent, _ := qsqlitec.NewCurrent(rot, "mailer") // the period in course
+whole, _ := qsqlitec.NewPeriods(rot, "mailer")  // every file, as one log
 
 src := qkernel.Join(screen, qkernel.Roles{Immediate: recent, Historical: whole})
 ```
